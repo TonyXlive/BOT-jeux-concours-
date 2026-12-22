@@ -70,6 +70,9 @@ const whenTxt = n => n < 0 ? 'Vient de finir' : n === 0 ? 'Finit ce soir' : n ==
 const chips = () => `<div class="chips" role="group" aria-label="Thèmes"><button data-cat="all" aria-pressed="${S.cat === 'all'}" style="--c:var(--ink);--on:var(--bg)">Tout ${pool('all').length}</button>${KEYS.map(k => [k, pool(k).length]).filter(([k, n]) => n || k === S.cat).map(([k, n]) => `<button data-cat="${k}" aria-pressed="${S.cat === k}" style="${tint(k)}">${cat(k)[0]} ${n}</button>`).join('')}</div>`;
 
 const filtres = () => { const f = [S.onlyx && ['onlyx', 'Seulement sur X'], S.noami && ['noami', 'Sans identifier d\'amis']].filter(Boolean); return f.length ? `<div class="wrap flt">${f.map(([k, t]) => `<button class="b" data-off="${k}" aria-label="Retirer le filtre ${t}">${t}<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>`).join('')}</div>` : ''; };
+// Comptes demandés par les concours encore à jouer, sans doublon.
+const comptes = () => { const m = new Map(); for (const c of data?.liste ?? []) if (left(c.end) >= 0 && Array.isArray(c.x?.suivre)) for (const u of c.x.suivre) if (okUser(u)) m.set(u.toLowerCase(), u); return [...m.values()].sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1); };
+const vComptes = () => { const l = comptes(), n = l.filter(follows).length; return l.length ? `<details id="fol"><summary>Comptes X déjà suivis<span class="nb">${n} sur ${l.length}</span></summary><div><p class="soft">Coche ceux que tu suis : l'appli ne te les proposera plus. Touche un nom pour vérifier dans X.</p>${n < l.length ? '<button class="main" data-a="tous">Tout cocher</button>' : ''}<div>${l.map(u => `<div class="cp"><a ${link('https://x.com/' + u)}>@${esc(u)}</a><label class="sw"><input type="checkbox" data-sw="${esc(u)}" aria-label="Déjà suivi : @${esc(u)}" ${follows(u) ? 'checked' : ''}></label></div>`).join('')}</div></div></details>` : ''; };
 const ticket = (c, nx) => {
   const x = c.x ?? {}, post = okPost(x.post), us = (Array.isArray(x.suivre) ? x.suivre : []).filter(okUser), todo = us.filter(u => !follows(u)), ok = us.filter(follows), n = left(c.end);
   const steps = post ? [x.like && [ICO.like, 'Aimer'], x.rt && [ICO.rt, 'Repartager'], x.texte && [ICO.com, 'Commenter']].filter(Boolean) : [];
@@ -80,7 +83,7 @@ const ticket = (c, nx) => {
 ${steps.length ? `<div class="do">${steps.map(([i, t]) => `<span>${i}${t}</span>`).join('')}</div>` : ''}
 ${!steps.length || /ami/.test(c.how) ? `<p class="say">${esc(c.how)}</p>` : ''}
 ${post && x.texte ? `<p class="say">À coller en commentaire : « ${esc(x.texte.trim())} »</p>` : ''}
-${us.length ? `<div class="fo">${todo.map(u => `<div><a class="b" ${link('https://x.com/intent/follow?screen_name=' + u)} data-f="${esc(u)}">Suivre @${esc(u)}</a><button data-ok="${esc(u)}">Déjà suivi</button></div>`).join('')}${ok.length ? `<span class="ok">Déjà suivis :${ok.map(u => `<button data-un="${esc(u)}">@${esc(u)}</button>`).join('')}</span>` : ''}</div>` : ''}
+${us.length ? `<div class="fo">${todo.map(u => `<div><a class="b" ${link('https://x.com/intent/follow?screen_name=' + u)} data-f="${esc(u)}">Suivre @${esc(u)}</a><button data-ok="${esc(u)}">Déjà suivi</button></div>`).join('')}${todo.length > 1 ? `<button data-a="okall">Tous déjà suivis</button>` : ''}${ok.length ? `<span class="ok">Déjà suivis :${ok.map(u => `<button data-un="${esc(u)}">@${esc(u)}</button>`).join('')}</span>` : ''}</div>` : ''}
 </div></div><div class="st">${on
     ? `<div class="act"><button data-a="done">C'est joué</button>${nx ? `<a class="b main" ${link(nx.url)} data-a="next">Joué, au suivant</a>` : '<button class="main" data-a="done">Terminer</button>'}</div><div class="two"><a class="b again" ${link(c.url)} data-a="go">Rouvrir</a><button class="again" data-a="skip">Passer</button></div>${nx ? `<p class="say nx">Suivant : ${lot(nx.lot)}. ${esc(nx.how)}</p>` : ''}`
     : `<div class="act"><button data-a="skip">Passer</button><a class="b main" ${link(c.url)} data-a="go">Participer</a></div><button class="again" data-a="done">J'ai déjà joué</button>`}</div></article>`;
@@ -115,7 +118,7 @@ const vSuivi = () => {
 <div class="score"><div><b class="num">${l.length}</b><small>jouées</small></div><div><b class="num">${by('check').length}</b><small>à vérifier</small></div><div><b class="num">${by('won').length}</b><small>${by('won').length > 1 ? 'gagnées' : 'gagnée'}</small></div></div>
 <div class="seg">${SEG.map(([k, t]) => `<button data-seg="${k}" aria-pressed="${k === seg}">${t}</button>`).join('')}</div>
 ${cur.map(p => { const m = /^https:\/\/x\.com\/([A-Za-z0-9_]{1,15})(\/|$)/.exec(p.url ?? ''); const k = p.cat || data?.liste.find(c => c.id === p.id)?.cat || 'tech'; return `<article class="pl" data-id="${esc(p.id)}"><i style="${tint(k)}">${art(k, '80 0 200 200')}</i><div><h3>${lot(p.lot || 'Lot non précisé')}</h3><p class="soft">${esc(p.org)}${p.end ? ', fin le ' + long(p.end) : ''}</p></div><div class="wrap">${okUrl(p.url) ? `<a class="b" ${link(p.url)}>Voir</a>` : ''}${p.status === 'play' ? `${m && kind(p) === 'check' ? `<a class="b find1" ${link('https://x.com/search?q=' + encodeURIComponent(`from:${m[1]} (gagnant OR gagnants OR bravo OR félicitations OR résultat)${p.end ? ' since:' + p.end : ''}`) + '&f=live')}>Chercher le résultat</a>` : ''}<button data-p="won">Gagné</button><button data-p="lost">Perdu</button>` : '<button data-p="play">Remettre en cours</button>'}<button data-p="del">Retirer</button></div></article>`; }).join('') || `<p class="soft" style="padding:26px 0">${{ play: 'Les concours que tu valides arrivent ici.', check: "Un concours arrive ici quand sa date de fin est passée.", won: 'Ton premier lot gagné sera ici.', lost: 'Aucun concours perdu.' }[seg]}</p>`}
-<details id="add"><summary>Ajouter un concours trouvé sur X</summary><div><p class="soft">Dans X, touche Partager et choisis Chasseur, ou colle le lien ici.</p><input id="al" inputmode="url" placeholder="https://x.com/…/status/…" aria-label="Lien du post"><input id="ap" placeholder="Lot à gagner" aria-label="Lot à gagner" maxlength="100"><label>Date de fin, si tu la connais<input id="ad" type="date"></label><button class="main" data-a="add">Ajouter</button></div></details>
+${vComptes()}<details id="add"><summary>Ajouter un concours trouvé sur X</summary><div><p class="soft">Dans X, touche Partager et choisis Chasseur, ou colle le lien ici.</p><input id="al" inputmode="url" placeholder="https://x.com/…/status/…" aria-label="Lien du post"><input id="ap" placeholder="Lot à gagner" aria-label="Lot à gagner" maxlength="100"><label>Date de fin, si tu la connais<input id="ad" type="date"></label><button class="main" data-a="add">Ajouter</button></div></details>
 <details><summary>Repérer un faux concours</summary><div><p>Un vrai organisateur ne demande jamais de frais, de carte bancaire, de mot de passe ni de code reçu par SMS. Si on t'annonce un gain, vérifie que le message vient exactement du compte qui a publié le concours.</p></div></details>
 <details><summary>Sauvegarder mes participations</summary><div><p class="soft">Elles restent sur ce téléphone. Copie la sauvegarde avant d'en changer.</p><button data-a="exp">Copier la sauvegarde</button><input id="im" placeholder="Coller une sauvegarde" aria-label="Sauvegarde à restaurer"><button data-a="imp">Restaurer</button></div></details>`;
 };
@@ -125,10 +128,10 @@ const render = () => {
   const chip = $('.chips')?.scrollLeft ?? 0;
   if (!data && view !== 'suivi') { $('#app').innerHTML = err ? `<div class="empty"><h2>Liste indisponible</h2><p class="soft">${err}</p><button class="main" data-a="reload">Réessayer</button></div>` : '<p class="soft">Chargement des concours…</p>'; return; }
   const A = document.activeElement, foc = A?.id ? '#' + A.id : ['cat', 'seg', 'a'].filter(k => A?.dataset?.[k]).map(k => `#app [data-${k}="${A.dataset[k]}"]`)[0];
-  const champs = ['al', 'ap', 'ad', 'im'].map(i => [i, $('#' + i)?.value]), ouvert = $('#add')?.open;
+  const champs = ['al', 'ap', 'ad', 'im'].map(i => [i, $('#' + i)?.value]), ouvert = ['add', 'fol'].filter(i => $('#' + i)?.open);
   $('#app').innerHTML = view === 'jouer' ? vJouer() : view === 'liste' ? vListe() : vSuivi();
   const cs = $('.chips'); if (cs) { cs.scrollLeft = chip; const r = cs.querySelector('[aria-pressed=true]').getBoundingClientRect(); if (r.left < 16 || r.right > innerWidth - 16) cs.scrollLeft += r.left - (innerWidth - r.width) / 2; }
-  if (view === 'suivi') { champs.forEach(([i, v]) => { if (v) $('#' + i).value = v; }); if (ouvert) $('#add').open = true; }
+  if (view === 'suivi') { champs.forEach(([i, v]) => { if (v) $('#' + i).value = v; }); ouvert.forEach(i => { if ($('#' + i)) $('#' + i).open = true; }); }
   if (foc) $(foc)?.focus({ preventScroll: true });
   const c = queue()[0]; const nav = $('nav.bar'); nav.style.cssText = view === 'jouer' && c ? tint(c.cat) : '';
   if (data) { const n = pool('all').filter(c => left(c.end) === 0).length; try { n ? navigator.setAppBadge?.(n)?.catch(() => {}) : navigator.clearAppBadge?.()?.catch(() => {}); } catch {} }
@@ -171,6 +174,11 @@ document.addEventListener('click', async e => {
   if (d.a === 'done' && c) return play(c);
   if (d.a === 'skip' && c) return skip(c);
   if (d.a === 'reload') return load();
+  if (d.a === 'tous' || d.a === 'okall') {
+    const l = (d.a === 'tous' ? comptes() : (c?.x?.suivre ?? []).filter(okUser)).filter(u => !follows(u)).map(u => u.toLowerCase());
+    l.forEach(u => { S.follow[u] = 1; }); save(); render();
+    return toast(l.length > 1 ? l.length + ' comptes cochés.' : 'Compte coché.', ['Annuler', () => { l.forEach(u => delete S.follow[u]); save(); render(); }]);
+  }
   if (d.a === 'exp') return toast(await copy(JSON.stringify({ played: S.played, follow: S.follow })) ? 'Sauvegarde copiée. Garde-la dans une note.' : 'Copie refusée par le téléphone.');
   if (d.a === 'imp') { try { const s = JSON.parse($('#im').value); if (!s.played || typeof s.played !== 'object') throw 0; const n = {}; for (const [k, p] of Object.entries(s.played)) if (p && typeof p === 'object') n[k] = { cat: KEYS.includes(p.cat) ? p.cat : '', lot: String(p.lot ?? ''), org: String(p.org ?? ''), end: /^\d{4}-\d\d-\d\d$/.test(p.end) ? p.end : '', url: okUrl(p.url), status: ['play', 'won', 'lost'].includes(p.status) ? p.status : 'play', at: +p.at || Date.now() }; S.played = { ...n, ...S.played }; S.follow = { ...S.follow, ...(s.follow ?? {}) }; $('#im').value = ''; save(); render(); toast('Sauvegarde restaurée.'); } catch { toast("Ce texte n'est pas une sauvegarde de l'appli."); } return; }
   if (d.a === 'add') {
@@ -179,7 +187,7 @@ document.addEventListener('click', async e => {
     S.played[id] = { lot: $('#ap').value.trim() || known?.lot || '', org: known?.org ?? '@' + m[1], end: $('#ad').value || known?.end || '', url: `https://x.com/${m[1]}/status/${m[2]}`, status: 'play', at: Date.now() }; seg = 'play'; $('#al').value = $('#ap').value = $('#ad').value = ''; save(); render(); toast('Ajouté à tes participations.');
   }
 });
-document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; $('#rows').innerHTML = rows(); } if (e.target.id === 'onlyx' || e.target.id === 'noami') { S[e.target.id] = e.target.checked; want = opened = ''; save(); render(); } });
+document.addEventListener('input', e => { const w = e.target.dataset?.sw; if (w) { if (e.target.checked) S.follow[w.toLowerCase()] = 1; else delete S.follow[w.toLowerCase()]; save(); const l = comptes(); $('.nb').textContent = `${l.filter(follows).length} sur ${l.length}`; return; } if (e.target.id === 'q') { q = e.target.value; $('#rows').innerHTML = rows(); } if (e.target.id === 'onlyx' || e.target.id === 'noami') { S[e.target.id] = e.target.checked; want = opened = ''; save(); render(); } });
 
 // Glisser le ticket vers la gauche : passer.
 let g = null;
