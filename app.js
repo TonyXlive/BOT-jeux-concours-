@@ -22,6 +22,7 @@ const CAT = {
   home: ['Maison', '#f0b429', '#2b1c00', `<rect ${D} y="152" width="400" height="60"/><path ${L} d="M284 34h38l15 40h-68z"/><rect ${L} x="300" y="74" width="6" height="82"/><rect ${L} x="286" y="152" width="34" height="6" rx="3"/><rect ${H} x="104" y="50" width="134" height="84" rx="22"/><rect ${L} x="84" y="86" width="34" height="62" rx="15"/><rect ${L} x="224" y="86" width="34" height="62" rx="15"/><rect ${L} x="108" y="106" width="126" height="42" rx="9"/><rect ${D} x="104" y="148" width="9" height="13"/><rect ${D} x="230" y="148" width="9" height="13"/>`],
   reno: ['Bricolage', '#bd4a15', '#fff', `<path ${H} d="M0 0h236v84q0 12-12 12t-12-12q0-9-9-9t-9 9v26q0 11-11 11t-11-11V88q0-10-10-10t-10 10v8q0 10-10 10t-10-10H0z"/><rect ${L} x="206" y="52" width="110" height="44" rx="12"/><path fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round" d="M316 74h20v38h-74v22"/><rect ${D} x="250" y="130" width="24" height="70" rx="9"/>`],
   trip: ['Voyages', '#0b78ab', '#fff', `<circle ${H} cx="282" cy="62" r="34"/><path ${D} d="M0 168q50-26 100 0t100 0 100 0 100 0v50H0z"/><path ${L} d="M84 122l188-62c18-6 32 6 14 16l-58 26-34 60-18 6 10-54-44 18-14 20-13 3 4-24z"/><path ${L} d="M150 99L112 58l17-5 62 33z"/>`],
+  fun: ['Mangas et loisirs', '#b0357a', '#fff', `<path ${D} d="M0 158L400 134V200H0z"/><g transform="rotate(-8 140 110)"><rect ${H} x="96" y="44" width="84" height="120" rx="6"/><rect ${L} x="96" y="44" width="15" height="120" rx="5"/></g><g transform="rotate(7 236 110)"><rect ${L} x="190" y="36" width="92" height="130" rx="6"/><rect ${D} x="190" y="36" width="15" height="130" rx="5"/><path fill="var(--c)" d="M243 62l9 20 22 2-17 14 5 22-19-12-19 12 5-22-17-14 22-2z"/></g>`],
   sport: ['Sport et rando', '#28804a', '#fff', `<path ${D} d="M0 176L84 78l44 50 62-86 96 112 40-42 74 64v40H0z"/><path ${H} d="M190 42l32 38-18-4-14 12-12-14-14 6z"/><rect ${L} x="112" y="134" width="150" height="13" rx="6"/><rect ${L} x="100" y="108" width="24" height="65" rx="9"/><rect ${L} x="250" y="108" width="24" height="65" rx="9"/><rect ${H} x="80" y="118" width="18" height="45" rx="7"/><rect ${H} x="276" y="118" width="18" height="45" rx="7"/>`],
 };
 const KEYS = Object.keys(CAT);
@@ -36,7 +37,7 @@ const ICO = {
 
 // ---------- mémoire du téléphone ----------
 const KEY = 'chasseur-v1';
-let S = { played: {}, follow: {}, cat: 'all', onlyx: false, noami: false };
+let S = { played: {}, follow: {}, cat: 'all', noami: false };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') S = { ...S, ...s }; } catch {}
 for (const k of ['played', 'follow']) if (!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {};
 if (!KEYS.includes(S.cat)) S.cat = 'all';
@@ -52,12 +53,12 @@ const isDone = c => { const p = S.played[c.id]; return !!p && (!c.daily || p.sta
 // Un concours est plus rapide quand le post est connu et qu'aucun ami n'est à identifier.
 const ami = c => /\bamis?\b|identifier|inviter/i.test(c.how ?? '');
 const effort = c => (okPost(c.x?.post) ? 0 : 1) + (ami(c) ? 2 : 0);
-const pool = (k = S.cat) => (data?.liste ?? []).filter(c => (left(c.end) >= 0 || c.id === opened) && !isDone(c) && (k === 'all' || c.cat === k) && (!S.onlyx || c.net === 'X') && (!S.noami || !ami(c))).sort((a, b) => a.end < b.end ? -1 : a.end > b.end ? 1 : effort(a) - effort(b));
+const pool = (k = S.cat) => (data?.liste ?? []).filter(c => (left(c.end) >= 0 || c.id === opened) && !isDone(c) && (k === 'all' || c.cat === k) && c.net === 'X' && (!S.noami || !ami(c))).sort((a, b) => a.end < b.end ? -1 : a.end > b.end ? 1 : effort(a) - effort(b));
 const queue = () => { const l = pool(), a = l.filter(c => !skipped.has(c.id)), b = l.filter(c => skipped.has(c.id)), all = [...a, ...b]; const w = all.findIndex(c => c.id === want); if (w > 0) all.unshift(all.splice(w, 1)[0]); return all; };
 
 // ---------- liens : sur Android, on vise l'appli X directement ----------
 const ANDROID = /Android/i.test(navigator.userAgent);
-const APP = { 'x.com': 'com.twitter.android', 'www.instagram.com': 'com.instagram.android' };
+const APP = { 'x.com': 'com.twitter.android' };
 const link = u => {
   u = okUrl(u); if (!u) return 'href="#"';
   let host = ''; try { host = new URL(u).host; } catch { return 'href="#"'; }
@@ -65,11 +66,17 @@ const link = u => {
   return `href="${esc(u)}" target="_blank" rel="noopener"`;
 };
 
+// Post inconnu : on ouvre dans X les derniers posts du compte sur ce lot, au lieu de tout son profil.
+const cible = c => {
+  const m = okPost(c.x?.post) ? null : /^https:\/\/x\.com\/([A-Za-z0-9_]{1,15})$/.exec(c.url ?? ''); if (!m) return c.url;
+  return 'https://x.com/search?q=' + encodeURIComponent(`from:${m[1]} ${typeof c.mot === 'string' && c.mot ? c.mot + ' ' : ''}since:${back(c.daily ? 0 : 21)}`) + '&f=live';
+};
+
 // ---------- écrans ----------
 const whenTxt = n => n < 0 ? 'Vient de finir' : n === 0 ? 'Finit ce soir' : n === 1 ? 'Finit demain' : `Encore ${n} jours`;
 const chips = () => `<div class="chips" role="group" aria-label="Thèmes"><button data-cat="all" aria-pressed="${S.cat === 'all'}" style="--c:var(--ink);--on:var(--bg)">Tout ${pool('all').length}</button>${KEYS.map(k => [k, pool(k).length]).filter(([k, n]) => n || k === S.cat).map(([k, n]) => `<button data-cat="${k}" aria-pressed="${S.cat === k}" style="${tint(k)}">${cat(k)[0]} ${n}</button>`).join('')}</div>`;
 
-const filtres = () => { const f = [S.onlyx && ['onlyx', 'Seulement sur X'], S.noami && ['noami', 'Sans identifier d\'amis']].filter(Boolean); return f.length ? `<div class="wrap flt">${f.map(([k, t]) => `<button class="b" data-off="${k}" aria-label="Retirer le filtre ${t}">${t}<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>`).join('')}</div>` : ''; };
+const filtres = () => { const f = [S.noami && ['noami', 'Sans identifier d\'amis']].filter(Boolean); return f.length ? `<div class="wrap flt">${f.map(([k, t]) => `<button class="b" data-off="${k}" aria-label="Retirer le filtre ${t}">${t}<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>`).join('')}</div>` : ''; };
 // Comptes demandés par les concours encore à jouer, sans doublon.
 const comptes = () => { const m = new Map(); for (const c of data?.liste ?? []) if (left(c.end) >= 0 && Array.isArray(c.x?.suivre)) for (const u of c.x.suivre) if (okUser(u)) m.set(u.toLowerCase(), u); return [...m.values()].sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1); };
 const vComptes = () => { const l = comptes(), n = l.filter(follows).length; return l.length ? `<details id="fol"><summary>Comptes X déjà suivis<span class="nb">${n} sur ${l.length}</span></summary><div><p class="soft">Coche ceux que tu suis : l'appli ne te les proposera plus. Touche un nom pour vérifier dans X.</p>${n < l.length ? '<button class="main" data-a="tous">Tout cocher</button>' : ''}<div>${l.map(u => `<div class="cp"><a ${link('https://x.com/' + u)}>@${esc(u)}</a><label class="sw"><input type="checkbox" data-sw="${esc(u)}" aria-label="Déjà suivi : @${esc(u)}" ${follows(u) ? 'checked' : ''}></label></div>`).join('')}</div></div></details>` : ''; };
@@ -79,14 +86,14 @@ const ticket = (c, nx) => {
   const on = opened === c.id;
   return `<article class="tk" data-id="${esc(c.id)}" style="${tint(c.cat)}"><div class="up">
 <div class="art">${art(c.cat)}<span class="when${n < 2 ? ' hot' : ''}">${whenTxt(n)}</span></div>
-<div class="txt"><h2>${lot(c.lot)}</h2><p class="who">${esc(c.org)}, sur ${c.net === 'Site web' ? 'son site' : esc(c.net)}${c.daily ? '. Rejouable chaque jour' : ''}</p>
+<div class="txt"><h2>${lot(c.lot)}</h2><p class="who">${esc(c.org)}, sur X${c.daily ? '. Rejouable chaque jour' : ''}</p>
 ${steps.length ? `<div class="do">${steps.map(([i, t]) => `<span>${i}${t}</span>`).join('')}</div>` : ''}
 ${!steps.length || /ami/.test(c.how) ? `<p class="say">${esc(c.how)}</p>` : ''}
 ${post && x.texte ? `<p class="say">À coller en commentaire : « ${esc(x.texte.trim())} »</p>` : ''}
 ${us.length ? `<div class="fo">${todo.map(u => `<div><a class="b" ${link('https://x.com/intent/follow?screen_name=' + u)} data-f="${esc(u)}">Suivre @${esc(u)}</a><button data-ok="${esc(u)}">Déjà suivi</button></div>`).join('')}${todo.length > 1 ? `<button data-a="okall">Tous déjà suivis</button>` : ''}${ok.length ? `<span class="ok">Déjà suivis :${ok.map(u => `<button data-un="${esc(u)}">@${esc(u)}</button>`).join('')}</span>` : ''}</div>` : ''}
 </div></div><div class="st">${on
-    ? `<div class="act"><button data-a="done">C'est joué</button>${nx ? `<a class="b main" ${link(nx.url)} data-a="next">Joué, au suivant</a>` : '<button class="main" data-a="done">Terminer</button>'}</div><div class="two"><a class="b again" ${link(c.url)} data-a="go">Rouvrir</a><button class="again" data-a="skip">Passer</button></div>${nx ? `<p class="say nx">Suivant : ${lot(nx.lot)}. ${esc(nx.how)}</p>` : ''}`
-    : `<div class="act"><button data-a="skip">Passer</button><a class="b main" ${link(c.url)} data-a="go">Participer</a></div><button class="again" data-a="done">J'ai déjà joué</button>`}</div></article>`;
+    ? `<div class="act"><button data-a="done">C'est joué</button>${nx ? `<a class="b main" ${link(cible(nx))} data-a="next">Joué, au suivant</a>` : '<button class="main" data-a="done">Terminer</button>'}</div><div class="two"><a class="b again" ${link(cible(c))} data-a="go">Rouvrir</a><button class="again" data-a="skip">Passer</button></div>${nx ? `<p class="say nx">Suivant : ${lot(nx.lot)}. ${esc(nx.how)}</p>` : ''}`
+    : `<div class="act"><button data-a="skip">Passer</button><a class="b main" ${link(cible(c))} data-a="go">Participer</a></div><button class="again" data-a="done">J'ai déjà joué</button>`}</div></article>`;
 };
 
 const vJouer = () => {
@@ -103,10 +110,11 @@ const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const rows = () => {
   const l = pool().filter(c => !q || norm(c.lot + ' ' + c.org).includes(norm(q)));
   const G = [['Ce soir', n => n === 0], ['Demain', n => n === 1], ['Cette semaine', n => n > 1 && n < 8], ['Plus tard', n => n > 7]];
-  return G.map(([t, f]) => { const g = l.filter(c => f(left(c.end))); return g.length ? `<h2 class="grp">${t}<span>${g.length}</span></h2>` + g.map(c => `<button class="li" data-open="${esc(c.id)}" style="${tint(c.cat)}"><i>${art(c.cat, '80 0 200 200')}</i><span><b>${lot(c.lot)}</b><small>${esc(c.org)}, ${c.net === 'Site web' ? 'site' : esc(c.net)}</small></span><em>${left(c.end) < 2 ? '' : left(c.end) + ' j'}</em></button>`).join('') : ''; }).join('') || `<p class="soft" style="padding:26px 0">Aucun concours ne correspond. Efface la recherche ou change de thème.</p>`;
+  return G.map(([t, f]) => { const g = l.filter(c => f(left(c.end))); return g.length ? `<h2 class="grp">${t}<span>${g.length}</span></h2>` + g.map(c => `<button class="li" data-open="${esc(c.id)}" style="${tint(c.cat)}"><i>${art(c.cat, '80 0 200 200')}</i><span><b>${lot(c.lot)}</b><small>${esc(c.org)}${okPost(c.x?.post) ? '' : ', post à trouver'}</small></span><em>${left(c.end) < 2 ? '' : left(c.end) + ' j'}</em></button>`).join('') : ''; }).join('') || `<p class="soft" style="padding:26px 0">Aucun concours ne correspond. Efface la recherche ou change de thème.</p>`;
 };
-const vListe = () => `<div class="top"><h1>Tous les concours</h1></div>${chips()}<div class="find"><input id="q" type="search" placeholder="Chercher un lot ou une marque" aria-label="Chercher" value="${esc(q)}"><label class="sw"><input type="checkbox" id="onlyx" ${S.onlyx ? 'checked' : ''}>Seulement sur X</label><label class="sw"><input type="checkbox" id="noami" ${S.noami ? 'checked' : ''}>Sans identifier d'amis</label></div><div id="rows">${rows()}</div>
-<h2 class="grp">Chercher en direct sur X</h2><div class="wrap">${SEARCH.map(([t, s]) => `<a class="b" ${link(sx(s))}>${t}</a>`).join('')}</div>
+const pistes = () => { const l = (Array.isArray(data?.pistes) ? data.pistes : []).filter(p => p && typeof p.lot === 'string' && typeof p.q === 'string' && /^\d{4}-\d\d-\d\d$/.test(p.end) && left(p.end) >= 0); return l.length ? `<h2 class="grp">Pistes à chercher<span>${l.length}</span></h2><p class="soft" style="font-size:14px">Concours repérés, mais dont le compte n'est pas connu. Un appui lance la recherche dans X.</p>${l.map(p => `<a class="li ps" ${link('https://x.com/search?q=' + encodeURIComponent(p.q + ' since:' + back(21)) + '&f=live')}><span><b>${lot(p.lot)}</b><small>Finit le ${long(p.end)}</small></span><em>Chercher</em></a>`).join('')}` : ''; };
+const vListe = () => `<div class="top"><h1>Tous les concours</h1></div>${chips()}<div class="find"><input id="q" type="search" placeholder="Chercher un lot ou une marque" aria-label="Chercher" value="${esc(q)}"><label class="sw"><input type="checkbox" id="noami" ${S.noami ? 'checked' : ''}>Sans identifier d'amis</label></div><div id="rows">${rows()}</div>
+${pistes()}<h2 class="grp">Chercher en direct sur X</h2><div class="wrap">${SEARCH.map(([t, s]) => `<a class="b" ${link(sx(s))}>${t}</a>`).join('')}</div>
 <p class="soft" style="margin-top:22px;font-size:14px">Liste du ${data ? long(data.maj) : ''}. Vérifie le règlement avant de jouer.</p>`;
 
 const kind = p => p.status !== 'play' ? p.status : p.end && p.end < today() ? 'check' : 'play';
@@ -187,7 +195,7 @@ document.addEventListener('click', async e => {
     S.played[id] = { lot: $('#ap').value.trim() || known?.lot || '', org: known?.org ?? '@' + m[1], end: $('#ad').value || known?.end || '', url: `https://x.com/${m[1]}/status/${m[2]}`, status: 'play', at: Date.now() }; seg = 'play'; $('#al').value = $('#ap').value = $('#ad').value = ''; save(); render(); toast('Ajouté à tes participations.');
   }
 });
-document.addEventListener('input', e => { const w = e.target.dataset?.sw; if (w) { if (e.target.checked) S.follow[w.toLowerCase()] = 1; else delete S.follow[w.toLowerCase()]; save(); const l = comptes(); $('.nb').textContent = `${l.filter(follows).length} sur ${l.length}`; return; } if (e.target.id === 'q') { q = e.target.value; $('#rows').innerHTML = rows(); } if (e.target.id === 'onlyx' || e.target.id === 'noami') { S[e.target.id] = e.target.checked; want = opened = ''; save(); render(); } });
+document.addEventListener('input', e => { const w = e.target.dataset?.sw; if (w) { if (e.target.checked) S.follow[w.toLowerCase()] = 1; else delete S.follow[w.toLowerCase()]; save(); const l = comptes(); $('.nb').textContent = `${l.filter(follows).length} sur ${l.length}`; return; } if (e.target.id === 'q') { q = e.target.value; $('#rows').innerHTML = rows(); } if (e.target.id === 'noami') { S.noami = e.target.checked; want = opened = ''; save(); render(); } });
 
 // Glisser le ticket vers la gauche : passer.
 let g = null;
