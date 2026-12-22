@@ -36,7 +36,7 @@ const ICO = {
 
 // ---------- mémoire du téléphone ----------
 const KEY = 'chasseur-v1';
-let S = { played: {}, follow: {}, cat: 'all', onlyx: false };
+let S = { played: {}, follow: {}, cat: 'all', onlyx: false, noami: false };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') S = { ...S, ...s }; } catch {}
 for (const k of ['played', 'follow']) if (!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {};
 if (!KEYS.includes(S.cat)) S.cat = 'all';
@@ -49,7 +49,10 @@ const okPost = p => /^\d{5,25}$/.test(p ?? '');
 const okUrl = u => /^https:\/\//.test(u ?? '') ? u : '';
 const follows = u => !!S.follow[u.toLowerCase()];
 const isDone = c => { const p = S.played[c.id]; return !!p && (!c.daily || p.status !== 'play' || iso(new Date(p.at)) === today()); };
-const pool = (k = S.cat) => (data?.liste ?? []).filter(c => (left(c.end) >= 0 || c.id === opened) && !isDone(c) && (k === 'all' || c.cat === k) && (!S.onlyx || c.net === 'X')).sort((a, b) => a.end < b.end ? -1 : a.end > b.end ? 1 : 0);
+// Un concours est plus rapide quand le post est connu et qu'aucun ami n'est à identifier.
+const ami = c => /\bamis?\b|identifier|inviter/i.test(c.how ?? '');
+const effort = c => (okPost(c.x?.post) ? 0 : 1) + (ami(c) ? 2 : 0);
+const pool = (k = S.cat) => (data?.liste ?? []).filter(c => (left(c.end) >= 0 || c.id === opened) && !isDone(c) && (k === 'all' || c.cat === k) && (!S.onlyx || c.net === 'X') && (!S.noami || !ami(c))).sort((a, b) => a.end < b.end ? -1 : a.end > b.end ? 1 : effort(a) - effort(b));
 const queue = () => { const l = pool(), a = l.filter(c => !skipped.has(c.id)), b = l.filter(c => skipped.has(c.id)), all = [...a, ...b]; const w = all.findIndex(c => c.id === want); if (w > 0) all.unshift(all.splice(w, 1)[0]); return all; };
 
 // ---------- liens : sur Android, on vise l'appli X directement ----------
@@ -66,6 +69,7 @@ const link = u => {
 const whenTxt = n => n < 0 ? 'Vient de finir' : n === 0 ? 'Finit ce soir' : n === 1 ? 'Finit demain' : `Encore ${n} jours`;
 const chips = () => `<div class="chips" role="group" aria-label="Thèmes"><button data-cat="all" aria-pressed="${S.cat === 'all'}" style="--c:var(--ink);--on:var(--bg)">Tout ${pool('all').length}</button>${KEYS.map(k => [k, pool(k).length]).filter(([k, n]) => n || k === S.cat).map(([k, n]) => `<button data-cat="${k}" aria-pressed="${S.cat === k}" style="${tint(k)}">${cat(k)[0]} ${n}</button>`).join('')}</div>`;
 
+const filtres = () => { const f = [S.onlyx && ['onlyx', 'Seulement sur X'], S.noami && ['noami', 'Sans identifier d\'amis']].filter(Boolean); return f.length ? `<div class="wrap flt">${f.map(([k, t]) => `<button class="b" data-off="${k}" aria-label="Retirer le filtre ${t}">${t}<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>`).join('')}</div>` : ''; };
 const ticket = (c, nx) => {
   const x = c.x ?? {}, post = okPost(x.post), us = (Array.isArray(x.suivre) ? x.suivre : []).filter(okUser), todo = us.filter(u => !follows(u)), ok = us.filter(follows), n = left(c.end);
   const steps = post ? [x.like && [ICO.like, 'Aimer'], x.rt && [ICO.rt, 'Repartager'], x.texte && [ICO.com, 'Commenter']].filter(Boolean) : [];
@@ -84,9 +88,10 @@ ${us.length ? `<div class="fo">${todo.map(u => `<div><a class="b" ${link('https:
 
 const vJouer = () => {
   const l = queue(), n = l.length, hot = l.filter(c => left(c.end) === 0).length;
-  const head = `<div class="top"><div><h1>${n ? (n > 1 ? n + ' concours à jouer' : 'Dernier concours') : 'Tout est joué'}</h1><p class="soft">${hot ? hot + (hot > 1 ? ' finissent' : ' finit') + ' ce soir' : n ? 'Aucune urgence ce soir' : 'De nouveaux concours arrivent chaque matin'}</p></div></div>`;
-  if (!n) return head + chips() + `<div class="empty"><h2>Rien à jouer ici</h2><p class="soft">${S.cat !== 'all' ? 'Regarde les autres thèmes, ou cherche directement sur X depuis la liste.' : 'Reviens demain matin, ou cherche directement sur X depuis la liste.'}</p>${S.cat !== 'all' ? '<button class="main" data-cat="all">Voir tous les thèmes</button>' : '<button class="main" data-v="liste">Ouvrir la liste</button>'}</div>`;
-  return head + chips() + `<div id="deck">${l[1] ? `<div class="peek" style="${tint(l[1].cat)}"></div>` : ''}${ticket(l[0], l[1])}</div>`;
+  const auj = Object.values(S.played).filter(p => iso(new Date(p.at)) === today()).length;
+  const head = `<div class="top"><div><h1>${n ? (n > 1 ? n + ' concours à jouer' : 'Dernier concours') : 'Tout est joué'}</h1><p class="soft">${hot ? hot + (hot > 1 ? ' finissent' : ' finit') + ' ce soir' : n ? 'Aucune urgence ce soir' : 'De nouveaux concours arrivent chaque matin'}${auj ? `, ${auj} ${auj > 1 ? 'joués' : 'joué'} aujourd'hui` : ''}</p></div></div>`;
+  if (!n) return head + chips() + filtres() + `<div class="empty"><h2>Rien à jouer ici</h2><p class="soft">${S.cat !== 'all' ? 'Regarde les autres thèmes, ou cherche directement sur X depuis la liste.' : 'Reviens demain matin, ou cherche directement sur X depuis la liste.'}</p>${S.cat !== 'all' ? '<button class="main" data-cat="all">Voir tous les thèmes</button>' : '<button class="main" data-v="liste">Ouvrir la liste</button>'}</div>`;
+  return head + chips() + filtres() + `<div id="deck">${l[1] ? `<div class="peek" style="${tint(l[1].cat)}"></div>` : ''}${ticket(l[0], l[1])}</div>`;
 };
 
 const SEARCH = [['PC gamer', '("PC gamer" OR "PC portable" OR RTX)'], ['Consoles', '(PS5 OR Switch OR Xbox)'], ['Téléphones', '(iPhone OR Galaxy OR Pixel OR Nothing)'], ['IA', '(ChatGPT OR Claude OR Gemini)'], ['Clim et chauffage', '(climatiseur OR climatisation OR radiateur)'], ['Maison connectée', '("maison connectée" OR domotique OR "Philips Hue")'], ['Bricolage', '(bricolage OR outillage OR perceuse)'], ['Voyages', '(voyage OR séjour OR "billets d\'avion")'], ['Boxe et muscu', '(boxe OR musculation OR haltères)'], ['Randonnée', '(randonnée OR trail OR bivouac)']];
@@ -97,7 +102,7 @@ const rows = () => {
   const G = [['Ce soir', n => n === 0], ['Demain', n => n === 1], ['Cette semaine', n => n > 1 && n < 8], ['Plus tard', n => n > 7]];
   return G.map(([t, f]) => { const g = l.filter(c => f(left(c.end))); return g.length ? `<h2 class="grp">${t}<span>${g.length}</span></h2>` + g.map(c => `<button class="li" data-open="${esc(c.id)}" style="${tint(c.cat)}"><i>${art(c.cat, '80 0 200 200')}</i><span><b>${lot(c.lot)}</b><small>${esc(c.org)}, ${c.net === 'Site web' ? 'site' : esc(c.net)}</small></span><em>${left(c.end) < 2 ? '' : left(c.end) + ' j'}</em></button>`).join('') : ''; }).join('') || `<p class="soft" style="padding:26px 0">Aucun concours ne correspond. Efface la recherche ou change de thème.</p>`;
 };
-const vListe = () => `<div class="top"><h1>Tous les concours</h1></div>${chips()}<div class="find"><input id="q" type="search" placeholder="Chercher un lot ou une marque" aria-label="Chercher" value="${esc(q)}"><label class="sw"><input type="checkbox" id="onlyx" ${S.onlyx ? 'checked' : ''}>Seulement sur X</label></div><div id="rows">${rows()}</div>
+const vListe = () => `<div class="top"><h1>Tous les concours</h1></div>${chips()}<div class="find"><input id="q" type="search" placeholder="Chercher un lot ou une marque" aria-label="Chercher" value="${esc(q)}"><label class="sw"><input type="checkbox" id="onlyx" ${S.onlyx ? 'checked' : ''}>Seulement sur X</label><label class="sw"><input type="checkbox" id="noami" ${S.noami ? 'checked' : ''}>Sans identifier d'amis</label></div><div id="rows">${rows()}</div>
 <h2 class="grp">Chercher en direct sur X</h2><div class="wrap">${SEARCH.map(([t, s]) => `<a class="b" ${link(sx(s))}>${t}</a>`).join('')}</div>
 <p class="soft" style="margin-top:22px;font-size:14px">Liste du ${data ? long(data.maj) : ''}. Vérifie le règlement avant de jouer.</p>`;
 
@@ -154,6 +159,7 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button,a'); if (!t) return; const d = t.dataset;
   if (d.v) return aller(d.v);
   if (d.cat) { S.cat = d.cat; want = opened = ''; save(); render(); return; }
+  if (d.off) { S[d.off] = false; want = opened = ''; save(); render(); return; }
   if (d.open) { want = d.open; opened = ''; return aller('jouer'); }
   if (d.seg) { seg = d.seg; render(); return; }
   if (d.f || d.ok) { S.follow[(d.f ?? d.ok).toLowerCase()] = 1; save(); d.f ? setTimeout(render, 900) : render(); return; }
@@ -173,7 +179,7 @@ document.addEventListener('click', async e => {
     S.played[id] = { lot: $('#ap').value.trim() || known?.lot || '', org: known?.org ?? '@' + m[1], end: $('#ad').value || known?.end || '', url: `https://x.com/${m[1]}/status/${m[2]}`, status: 'play', at: Date.now() }; seg = 'play'; $('#al').value = $('#ap').value = $('#ad').value = ''; save(); render(); toast('Ajouté à tes participations.');
   }
 });
-document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; $('#rows').innerHTML = rows(); } if (e.target.id === 'onlyx') { S.onlyx = e.target.checked; save(); render(); } });
+document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; $('#rows').innerHTML = rows(); } if (e.target.id === 'onlyx' || e.target.id === 'noami') { S[e.target.id] = e.target.checked; want = opened = ''; save(); render(); } });
 
 // Glisser le ticket vers la gauche : passer.
 let g = null;
