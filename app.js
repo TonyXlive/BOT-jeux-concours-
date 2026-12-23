@@ -44,16 +44,18 @@ if (!KEYS.includes(S.cat)) S.cat = 'all';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch { toast("Ce téléphone refuse l'enregistrement. Vérifie l'espace libre."); } };
 navigator.storage?.persist?.().catch(() => {});
 
-let data = null, err = '', view = 'jouer', skipped = new Set(), opened = '', want = '', q = '', seg = 'play', busy = false;
+let data = null, err = '', view = 'jouer', skipped = new Set(), opened = '', avant = null, want = '', q = '', seg = 'play', busy = false;
 const okUser = u => /^[A-Za-z0-9_]{1,15}$/.test(u);
 const okPost = p => /^\d{5,25}$/.test(p ?? '');
 const okUrl = u => /^https:\/\//.test(u ?? '') ? u : '';
 const follows = u => !!S.follow[u.toLowerCase()];
-const isDone = c => { const p = S.played[c.id]; return !!p && (!c.daily || p.status !== 'play' || iso(new Date(p.at)) === today()); };
+// Retrouve aussi un concours déjà joué sous un autre nom, grâce au numéro du post.
+const joue = c => S.played[c.id] ?? (okPost(c.x?.post) ? Object.values(S.played).find(p => String(p?.url ?? '').endsWith('/status/' + c.x.post)) : undefined);
+const isDone = c => { const p = joue(c); return !!p && (!c.daily || p.status !== 'play' || iso(new Date(p.at)) === today()); };
 // Un concours est plus rapide quand le post est connu et qu'aucun ami n'est à identifier.
 const ami = c => /\bamis?\b|identifier|inviter/i.test(c.how ?? '');
 const effort = c => (okPost(c.x?.post) ? 0 : 1) + (ami(c) ? 2 : 0);
-const pool = (k = S.cat) => (data?.liste ?? []).filter(c => (left(c.end) >= 0 || c.id === opened) && !isDone(c) && (k === 'all' || c.cat === k) && c.net === 'X' && (!S.noami || !ami(c))).sort((a, b) => a.end < b.end ? -1 : a.end > b.end ? 1 : effort(a) - effort(b));
+const pool = (k = S.cat) => (data?.liste ?? []).filter(c => (left(c.end) >= 0 || c.id === opened) && (c.id === opened || !isDone(c)) && (k === 'all' || c.cat === k) && c.net === 'X' && (!S.noami || !ami(c))).sort((a, b) => !!joue(a) - !!joue(b) || (a.end < b.end ? -1 : a.end > b.end ? 1 : effort(a) - effort(b)));
 const queue = () => { const l = pool(), a = l.filter(c => !skipped.has(c.id)), b = l.filter(c => skipped.has(c.id)), all = [...a, ...b]; const w = all.findIndex(c => c.id === want); if (w > 0) all.unshift(all.splice(w, 1)[0]); return all; };
 
 // ---------- liens : sur Android, on vise l'appli X directement ----------
@@ -83,16 +85,16 @@ const vComptes = () => { const l = comptes(), n = l.filter(follows).length; retu
 const ticket = (c, nx) => {
   const x = c.x ?? {}, post = okPost(x.post), us = (Array.isArray(x.suivre) ? x.suivre : []).filter(okUser), todo = us.filter(u => !follows(u)), ok = us.filter(follows), n = left(c.end);
   const steps = post ? [x.like && [ICO.like, 'Aimer'], x.rt && [ICO.rt, 'Repartager'], x.texte && [ICO.com, 'Commenter']].filter(Boolean) : [];
-  const on = opened === c.id;
+  const on = opened === c.id, deja = c.daily && (on ? avant : joue(c));
   return `<article class="tk" data-id="${esc(c.id)}" style="${tint(c.cat)}"><div class="up">
 <div class="art">${art(c.cat)}<span class="when${n < 2 ? ' hot' : ''}">${whenTxt(n)}</span></div>
-<div class="txt"><h2>${lot(c.lot)}</h2><p class="who">${esc(c.org)}, sur X${c.daily ? '. Rejouable chaque jour' : ''}</p>
+<div class="txt"><h2>${lot(c.lot)}</h2><p class="who">${esc(c.org)}, sur X${deja ? '. <b>Déjà joué un autre jour</b>, tu peux retenter aujourd\'hui' : c.daily ? '. Rejouable chaque jour' : ''}</p>
 ${steps.length ? `<div class="do">${steps.map(([i, t]) => `<span>${i}${t}</span>`).join('')}</div>` : ''}
 ${!steps.length || /ami/.test(c.how) ? `<p class="say">${esc(c.how)}</p>` : ''}
 ${post && x.texte ? `<p class="say">À coller en commentaire : « ${esc(x.texte.trim())} »</p>` : ''}
 ${us.length ? `<div class="fo">${todo.map(u => `<div><a class="b" ${link('https://x.com/intent/follow?screen_name=' + u)} data-f="${esc(u)}">Suivre @${esc(u)}</a><button data-ok="${esc(u)}">Déjà suivi</button></div>`).join('')}${todo.length > 1 ? `<button data-a="okall">Tous déjà suivis</button>` : ''}${ok.length ? `<span class="ok">Déjà suivis :${ok.map(u => `<button data-un="${esc(u)}">@${esc(u)}</button>`).join('')}</span>` : ''}</div>` : ''}
 </div></div><div class="st">${on
-    ? `<div class="act"><button data-a="done">C'est joué</button>${nx ? `<a class="b main" ${link(cible(nx))} data-a="next">Joué, au suivant</a>` : '<button class="main" data-a="done">Terminer</button>'}</div><div class="two"><a class="b again" ${link(cible(c))} data-a="go">Rouvrir</a><button class="again" data-a="skip">Passer</button></div>${nx ? `<p class="say nx">Suivant : ${lot(nx.lot)}. ${esc(nx.how)}</p>` : ''}`
+    ? `<div class="act"><button data-a="done">C'est joué</button>${nx ? `<a class="b main" ${link(cible(nx))} data-a="next">Joué, au suivant</a>` : '<button class="main" data-a="done">Terminer</button>'}</div><div class="two"><a class="b again" ${link(cible(c))} data-a="go">Rouvrir</a><button class="again" data-a="annul">Pas joué</button></div><p class="say nx">Enregistré dans tes participations.</p>${nx ? `<p class="say nx">Suivant : ${lot(nx.lot)}. ${esc(nx.how)}</p>` : ''}`
     : `<div class="act"><button data-a="skip">Passer</button><a class="b main" ${link(cible(c))} data-a="go">Participer</a></div><button class="again" data-a="done">J'ai déjà joué</button>`}</div></article>`;
 };
 
@@ -108,9 +110,9 @@ const SEARCH = [['PC gamer', '("PC gamer" OR "PC portable" OR RTX)'], ['Consoles
 const sx = t => 'https://x.com/search?q=' + encodeURIComponent(`(concours OR "à gagner") (RT OR follow) ${t} lang:fr -filter:replies -filter:retweets -crypto -NFT since:${back(3)}`) + '&f=live';
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const rows = () => {
-  const l = pool().filter(c => !q || norm(c.lot + ' ' + c.org).includes(norm(q)));
+  const l = pool().filter(c => !isDone(c)).filter(c => !q || norm(c.lot + ' ' + c.org).includes(norm(q)));
   const G = [['Ce soir', n => n === 0], ['Demain', n => n === 1], ['Cette semaine', n => n > 1 && n < 8], ['Plus tard', n => n > 7]];
-  return G.map(([t, f]) => { const g = l.filter(c => f(left(c.end))); return g.length ? `<h2 class="grp">${t}<span>${g.length}</span></h2>` + g.map(c => `<button class="li" data-open="${esc(c.id)}" style="${tint(c.cat)}"><i>${art(c.cat, '80 0 200 200')}</i><span><b>${lot(c.lot)}</b><small>${esc(c.org)}${okPost(c.x?.post) ? '' : ', post à trouver'}</small></span><em>${left(c.end) < 2 ? '' : left(c.end) + ' j'}</em></button>`).join('') : ''; }).join('') || `<p class="soft" style="padding:26px 0">Aucun concours ne correspond. Efface la recherche ou change de thème.</p>`;
+  return G.map(([t, f]) => { const g = l.filter(c => f(left(c.end))); return g.length ? `<h2 class="grp">${t}<span>${g.length}</span></h2>` + g.map(c => `<button class="li" data-open="${esc(c.id)}" style="${tint(c.cat)}"><i>${art(c.cat, '80 0 200 200')}</i><span><b>${lot(c.lot)}</b><small>${esc(c.org)}${okPost(c.x?.post) ? '' : ', post à trouver'}${joue(c) ? ', déjà joué un autre jour' : ''}</small></span><em>${left(c.end) < 2 ? '' : left(c.end) + ' j'}</em></button>`).join('') : ''; }).join('') || `<p class="soft" style="padding:26px 0">Aucun concours ne correspond. Efface la recherche ou change de thème.</p>`;
 };
 const pistes = () => { const l = (Array.isArray(data?.pistes) ? data.pistes : []).filter(p => p && typeof p.lot === 'string' && typeof p.q === 'string' && /^\d{4}-\d\d-\d\d$/.test(p.end) && left(p.end) >= 0); return l.length ? `<h2 class="grp">Pistes à chercher<span>${l.length}</span></h2><p class="soft" style="font-size:14px">Concours repérés, mais dont le compte n'est pas connu. Un appui lance la recherche dans X.</p>${l.map(p => `<a class="li ps" ${link('https://x.com/search?q=' + encodeURIComponent(p.q + ' since:' + back(21)) + '&f=live')}><span><b>${lot(p.lot)}</b><small>Finit le ${long(p.end)}</small></span><em>Chercher</em></a>`).join('')}` : ''; };
 const vListe = () => `<div class="top"><h1>Tous les concours</h1></div>${chips()}<div class="find"><input id="q" type="search" placeholder="Chercher un lot ou une marque" aria-label="Chercher" value="${esc(q)}"><label class="sw"><input type="checkbox" id="noami" ${S.noami ? 'checked' : ''}>Sans identifier d'amis</label></div><div id="rows">${rows()}</div>
@@ -154,10 +156,13 @@ const copy = async t => { try { await navigator.clipboard.writeText(t); return t
 const prep = c => { const m = okPost(c.x?.post) && c.x.texte; if (m) copy(m.trim()).then(ok => toast(ok ? 'Commentaire copié. Colle-le sous le post.' : 'Copie refusée. Écris : ' + m.trim())); };
 const mark = c => { S.played[c.id] = { lot: c.lot, org: c.org, cat: c.cat, end: c.end, url: c.url, status: 'play', at: Date.now() }; return save(); };
 const play = c => leave('out', () => {
-  const old = S.played[c.id];
+  const old = opened === c.id ? avant : S.played[c.id];
   const ok = mark(c); opened = want = ''; render(); scrollTo(0, 0);
   if (ok) toast('Ticket joué. Bonne chance !', ['Annuler', () => { if (old) S.played[c.id] = old; else delete S.played[c.id]; want = c.id; save(); render(); }]);
 });
+// Enregistré dès l'ouverture dans X : rien n'est perdu si le téléphone ferme l'appli.
+const ouvre = c => { if (opened !== c.id) { avant = S.played[c.id] ?? null; mark(c); } opened = want = c.id; prep(c); };
+const annul = c => { if (avant) S.played[c.id] = avant; else delete S.played[c.id]; save(); skip(c); };
 const skip = c => leave('skip', () => { skipped.delete(c.id); if (pool().every(x => x.id === c.id || skipped.has(x.id))) skipped.clear(); skipped.add(c.id); opened = want = ''; render(); scrollTo(0, 0); });
 
 const aller = v => {
@@ -177,10 +182,11 @@ document.addEventListener('click', async e => {
   if (d.un) { delete S.follow[d.un.toLowerCase()]; save(); render(); return; }
   if (d.p) { if (Date.now() - tapP < 500) return; tapP = Date.now(); const id = t.closest('.pl').dataset.id, p = S.played[id]; if (d.p === 'del') { delete S.played[id]; save(); render(); toast('Participation retirée.', ['Annuler', () => { S.played[id] = p; save(); render(); }]); } else { p.status = d.p; save(); render(); toast(d.p === 'won' ? 'Bravo ! Rangé dans tes gains.' : 'Mis à jour.'); } return; }
   const c = data?.liste.find(x => x.id === t.closest('.tk')?.dataset.id);
-  if (d.a === 'next' && c) { if (opened !== c.id) return; const nx = queue()[1]; if (!nx) return play(c); mark(c); want = opened = nx.id; prep(nx); setTimeout(() => { render(); scrollTo(0, 0); }, 900); return; }
-  if (d.a === 'go' && c) { prep(c); opened = want = c.id; setTimeout(render, 900); return; }
+  if (d.a === 'next' && c) { if (opened !== c.id) return; const nx = queue()[1]; if (!nx) return play(c); ouvre(nx); setTimeout(() => { render(); scrollTo(0, 0); }, 900); return; }
+  if (d.a === 'go' && c) { ouvre(c); setTimeout(render, 900); return; }
   if (d.a === 'done' && c) return play(c);
   if (d.a === 'skip' && c) return skip(c);
+  if (d.a === 'annul' && c && opened === c.id && !busy) return annul(c);
   if (d.a === 'reload') return load();
   if (d.a === 'tous' || d.a === 'okall') {
     const l = (d.a === 'tous' ? comptes() : (c?.x?.suivre ?? []).filter(okUser)).filter(u => !follows(u)).map(u => u.toLowerCase());
@@ -201,7 +207,7 @@ document.addEventListener('input', e => { const w = e.target.dataset?.sw; if (w)
 let g = null;
 document.addEventListener('touchstart', e => { const k = e.target.closest('.tk'); g = k && !busy ? { k, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 } : null; }, { passive: true });
 document.addEventListener('touchmove', e => { if (!g) return; const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y; if (!g.on && Math.abs(dy) > Math.abs(dx)) { if (Math.abs(dy) > 10) g = null; return; } if (Math.abs(dx) > 12) g.on = true; if (g.on) { g.dx = Math.min(0, dx); g.k.style.transform = `translateX(${g.dx}px) rotate(${g.dx / 45}deg)`; } }, { passive: true });
-const drop = () => { if (!g) return; const { k, dx } = g; g = null; k.style.transform = ''; if (dx < -90) { const c = data.liste.find(x => x.id === k.dataset.id); if (c) skip(c); } };
+const drop = () => { if (!g) return; const { k, dx } = g; g = null; k.style.transform = ''; if (dx < -90) { const c = data.liste.find(x => x.id === k.dataset.id); if (c) opened === c.id ? play(c) : skip(c); } };
 document.addEventListener('touchend', drop); document.addEventListener('touchcancel', () => { if (g) g.k.style.transform = ''; g = null; });
 
 async function load() {

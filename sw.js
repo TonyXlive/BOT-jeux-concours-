@@ -1,5 +1,5 @@
 // Réseau d'abord, cache en secours : l'appli s'ouvre aussi sans connexion.
-const V = 'chasseur-5';
+const V = 'chasseur-6';
 const SHELL = ['./', 'app.js', 'concours.json', 'manifest.webmanifest', 'fonts/gabarito-latin-wght-normal.woff2', 'fonts/figtree-latin-wght-normal.woff2', 'icons/icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('chasseur-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
