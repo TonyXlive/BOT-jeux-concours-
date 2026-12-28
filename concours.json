@@ -1,17 +1,7 @@
-{"maj":"2026-12-26","pistes":[
-{"lot":"Écran Iiyama G-Master (459 €)","end":"2026-12-27","q":"iiyama concours"},
-{"lot":"Fauteuil Yumisu et accessoires PC Thermaltake (270 €)","end":"2026-12-27","q":"Yumisu Thermaltake concours"},
+{"maj":"2026-12-28","pistes":[
 {"lot":"2 ordinateurs Lenovo Yoga Slim 7 (900 €)","end":"2026-12-29","q":"\"Yoga Slim 7\" concours"},
-{"lot":"Boîtier, alimentation et watercooling (350 €)","end":"2026-12-30","q":"\"Light Base 500\" concours"},
-{"lot":"Maillot PSG 26-27 et maillot Héritage (160 €)","end":"2026-12-31","q":"\"maillot\" PSG Héritage concours"}
+{"lot":"Boîtier, alimentation et watercooling (350 €)","end":"2026-12-30","q":"\"Light Base 500\" concours"}
 ],"liste":[
-{"id":"grosbillssd","cat":"pc","lot":"SSD Samsung 990 EVO Plus 1 To","org":"GrosBill","end":"2026-12-26","net":"X","how":"Suivre 2 comptes et identifier 1 ami (réservé aux majeurs)","url":"https://x.com/grosbill_com","daily":0,"x":{"suivre":["grosbill_com","SamsungFR"]},"mot":"SSD"},
-{"id":"lenovo","cat":"pc","lot":"2 ordinateurs Lenovo IdeaPad Vibe","org":"Lenovo","end":"2026-12-27","net":"X","how":"Suivre, aimer, répondre à une question","url":"https://x.com/lenovofr/status/2133521558035484929","daily":0,"x":{"suivre":["lenovofr"],"post":"2133521558035484929","like":1}},
-{"id":"grosbillxbox","cat":"game","lot":"Manette Xbox et levier de vitesse MOZA","org":"GrosBill","end":"2026-12-27","net":"X","how":"Suivre et identifier 1 ami","url":"https://x.com/grosbill_com","daily":0,"x":{"suivre":["grosbill_com"]},"mot":"manette"},
-{"id":"havok","cat":"game","lot":"Clavier, souris, casque et tapis Asus ROG","org":"Team HavoK","end":"2026-12-27","net":"X","how":"Suivre 2 comptes et identifier 2 amis","url":"https://x.com/HvKGGs","daily":0,"x":{"suivre":["HvKGGs","ASUS_ROG_FR"]},"mot":"ROG"},
-{"id":"idboox","cat":"phone","lot":"realme GT7 512 Go (800 €)","org":"IDBOOX","end":"2026-12-27","net":"X","how":"Répondre à la question du compte avec #NoelIDBOOX","url":"https://x.com/IDBOOX","daily":0,"mot":"NoelIDBOOX"},
-{"id":"kcrazer","cat":"game","lot":"Casque, clavier, souris et tapis Razer (250 €)","org":"Karmine Corp","end":"2026-12-27","net":"X","how":"Suivre 2 comptes, repartager, aimer","url":"https://x.com/KarmineCorp/status/2135044630098158046","daily":0,"x":{"suivre":["KarmineCorp","RazerFrance"],"post":"2135044630098158046","like":1,"rt":1}},
-{"id":"materielnet","cat":"pc","lot":"Boîtier PC be quiet! Light Base 900 FX (350 €)","org":"Materiel.net","end":"2026-12-27","net":"X","how":"Suivre 2 comptes, repartager, écrire un message avec #NoëlMaterielNet","url":"https://x.com/materielnet/status/2135042610721071558","daily":0,"x":{"suivre":["materielnet","bequietFR"],"post":"2135042610721071558","rt":1,"texte":"Je participe, merci ! #NoëlMaterielNet"}},
 {"id":"kurokawa","cat":"fun","lot":"80 mangas au choix (1 000 €)","org":"Kurokawa","end":"2026-12-28","net":"X","how":"Suivre, repartager, identifier 2 amis","url":"https://x.com/Kurokawa/status/2133962917640835267","daily":0,"x":{"suivre":["Kurokawa"],"post":"2133962917640835267","rt":1}},
 {"id":"antic","cat":"game","lot":"Maillot Antic Esport","org":"Antic Esport","end":"2026-12-28","net":"X","how":"Suivre, repartager, aimer, identifier 1 ami","url":"https://x.com/AnticeSport/status/2135057717739876609","daily":0,"x":{"suivre":["AnticeSport"],"post":"2135057717739876609","like":1,"rt":1}},
 {"id":"edfhandisport","cat":"sport","lot":"Maillot dédicacé équipe de France d'athlétisme handisport","org":"EDF","end":"2026-12-28","net":"X","how":"Suivre 2 comptes, aimer, repartager","url":"https://x.com/edfsport/status/2135759837518766124","daily":0,"x":{"suivre":["edfsport","edfofficiel"],"post":"2135759837518766124","like":1,"rt":1}},
